@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harness Lite · 自密钥 Agent 工作台</title>
+<style>
+:root{
+  --bg:#ffffff; --side:#f8f8fa; --line:#e7e7ee; --text:#1b1b20; --muted:#8b8b97;
+  --accent:#4d6bfe; --accent-2:#8b5cf6; --soft:#eef1ff; --soft-2:#f2f0ff;
+  --code:#f6f6f8; --hover:rgba(0,0,0,.045); --shadow:0 12px 40px rgba(20,20,40,.14);
+  --ok:#12a150; --err:#e5484d;
+}
+html[data-theme="dark"]{
+  --bg:#0f1116; --side:#14161c; --line:#262a33; --text:#e8e8ee; --muted:#8b8f9c;
+  --accent:#7b8cff; --accent-2:#a78bfa; --soft:#1c2140; --soft-2:#221d3a;
+  --code:#1a1d24; --hover:rgba(255,255,255,.06); --shadow:0 12px 40px rgba(0,0,0,.5);
+  --ok:#3ecf8e; --err:#ff6b6b;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:rgba(130,130,150,.28);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+.app{display:flex;height:100%;overflow:hidden}
+
+/* ---------- 侧边栏 ---------- */
+.sidebar{width:264px;flex:0 0 264px;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;z-index:20}
+.brand{display:flex;align-items:center;gap:9px;padding:16px 16px 12px}
+.logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 24px}
+.brand b{font-size:14px;letter-spacing:.2px}
+.brand span{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-left:2px}
+.new-btn{margin:2px 12px 10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
+.new-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+.sess-list{flex:1;overflow-y:auto;padding:0 8px 10px}
+.sess{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;cursor:pointer;font-size:13px;margin-bottom:1px;transition:background .12s}
+.sess:hover{background:var(--hover)}
+.sess.active{background:var(--soft);color:var(--accent)}
+.sess .ic{font-size:11px;opacity:.55;flex:0 0 auto}
+.sess .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{font-size:10px;line-height:15px;padding:0 5px;border-radius:5px;background:var(--hover);color:var(--muted);flex:0 0 auto}
+.sess.active .badge{background:rgba(77,107,254,.16);color:var(--accent)}
+.del{border:none;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 3px;opacity:0;border-radius:4px;flex:0 0 auto}
+.sess:hover .del{opacity:1}
+.del:hover{color:var(--err);background:var(--hover)}
+.side-foot{padding:10px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 6px}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.topbar{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px 0 18px;border-bottom:1px solid var(--line);background:var(--bg)}
+.tb-left{display:flex;align-items:center;gap:9px;min-width:0}
+.tb-title{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.chip{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted);cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.agent{color:var(--accent);border-color:rgba(77,107,254,.35);background:var(--soft)}
+.icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid transparent;background:transparent;cursor:pointer;display:grid;place-items:center;color:var(--text)}
+.icon-btn:hover{background:var(--hover);border-color:var(--line)}
+.icon-btn .gear{display:block;transition:transform .4s}
+.icon-btn:hover .gear{transform:rotate(60deg)}
+.burger{display:none}
+
+/* ---------- 对话区 ---------- */
+.chat{flex:1;overflow-y:auto;overflow-x:hidden;padding:22px 0 6px;scroll-behavior:smooth}
+.wrap{max-width:800px;margin:0 auto;padding:0 22px}
+
+.empty{max-width:660px;margin:6vh auto 0;padding:0 22px;text-align:center}
+.empty h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+.empty h1 em{font-style:normal;background:linear-gradient(100deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.empty p{color:var(--muted);font-size:13.5px;margin:0 auto 22px;max-width:480px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.card{border:1px solid var(--line);border-radius:11px;padding:11px 13px;cursor:pointer;background:var(--bg);transition:.15s}
+.card:hover{border-color:var(--accent);background:var(--soft)}
+.card b{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+.card span{font-size:12px;color:var(--muted);line-height:1.5}
+
+.msg{display:flex;gap:11px;margin-bottom:20px;align-items:flex-start}
+.msg .av{width:27px;height:27px;border-radius:8px;flex:0 0 27px;display:grid;place-items:center;font-size:11.5px;font-weight:700;margin-top:1px;user-select:none}
+.msg.ai .av{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+.msg.user{flex-direction:row-reverse}
+.msg.user .av{background:var(--code);color:var(--muted);border:1px solid var(--line)}
+.msg .bd{min-width:0;max-width:100%;flex:1}
+.msg.user .bd{flex:0 1 auto;max-width:82%;background:var(--soft);border-radius:13px;padding:8px 13px;white-space:pre-wrap;word-break:break-word}
+.msg .meta{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:10px;align-items:center}
+
+.md{word-break:break-word}
+.md p{margin:0 0 9px}
+.md p:last-child{margin-bottom:0}
+.md h1,.md h2,.md h3,.md h4{margin:14px 0 7px;line-height:1.35;font-weight:650}
+.md h1{font-size:19px}.md h2{font-size:17px}.md h3{font-size:15px}.md h4{font-size:14px}
+.md ul,.md ol{margin:0 0 9px;padding-left:20px}
+.md li{margin:2px 0}
+.md code{font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:4px;padding:1px 4px}
+.md blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid var(--line);color:var(--muted)}
+.md hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.code{margin:10px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.code-lang{font:11px ui-monospace,monospace;color:var(--muted);padding:5px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.code pre{margin:0;padding:10px 12px;overflow-x:auto;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.caret{display:inline-block;width:7px;height:14px;background:var(--accent);vertical-align:-2px;animation:bl 1s steps(2) infinite;border-radius:1px}
+@keyframes bl{50%{opacity:0}}
+
+.think{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;background:var(--code);overflow:hidden}
+.think summary{cursor:pointer;font-size:12px;padding:6px 10px;color:var(--muted);list-style:none;user-select:none}
+.think summary::-webkit-details-marker{display:none}
+.think summary::before{content:"▸ ";font-size:10px}
+.think[open] summary::before{content:"▾ "}
+.think pre{margin:0;padding:0 12px 10px;font:12px/1.6 ui-monospace,monospace;color:var(--muted);white-space:pre-wrap;max-height:220px;overflow:auto}
+
+.tool{margin:10px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--code)}
+.tool-h{display:flex;gap:8px;align-items:center;padding:7px 10px;cursor:pointer;user-select:none}
+.tool-tag{font:10.5px/16px ui-monospace,monospace;background:var(--accent);color:#fff;padding:0 6px;border-radius:5px;flex:0 0 auto}
+.tool-c{font:12px ui-monospace,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tool-st{font-size:10.5px;color:var(--muted);flex:0 0 auto}
+.tool-o{margin:0;padding:8px 10px;border-top:1px solid var(--line);font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow:auto;background:var(--bg);color:var(--text)}
+.tool.collapsed .tool-o{display:none}
+
+/* ---------- 输入区 ---------- */
+.composer{flex:0 0 auto;padding:6px 0 14px;background:linear-gradient(to top,var(--bg) 72%,rgba(0,0,0,0))}
+.composer .wrap{max-width:800px}
+.box{border:1px solid var(--line);border-radius:15px;background:var(--bg);box-shadow:0 2px 14px rgba(20,20,40,.05);transition:.15s;overflow:hidden}
+.box:focus-within{border-color:rgba(77,107,254,.55);box-shadow:0 3px 20px rgba(77,107,254,.12)}
+#input{display:block;width:100%;border:none;outline:none;resize:none;background:transparent;padding:13px 15px 4px;font-size:14px;line-height:1.6;max-height:190px;min-height:48px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 9px 8px 14px}
+.hint{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.send{width:34px;height:34px;border-radius:10px;border:none;background:var(--accent);color:#fff;cursor:pointer;display:grid;place-items:center;font-size:15px;flex:0 0 34px;transition:.15s}
+.send:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+.send.stop{background:var(--err)}
+.foot-hint{text-align:center;font-size:11px;color:var(--muted);margin-top:8px}
+
+/* ---------- 设置弹层 ---------- */
+.mask{position:fixed;inset:0;background:rgba(18,18,28,.44);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.mask.on{display:flex}
+.modal{width:100%;max-width:600px;max-height:88vh;background:var(--bg);border-radius:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+.m-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.m-head h3{margin:0;font-size:15px}
+.m-body{padding:6px 20px 18px;overflow-y:auto;flex:1}
+.sec{padding:14px 0;border-bottom:1px dashed var(--line)}
+.sec:last-child{border-bottom:none}
+.sec>label,.sec>.lbl{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
+.sec .desc{font-size:11.5px;color:var(--muted);margin:-2px 0 8px;line-height:1.55}
+.fld{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);outline:none;font-size:13px;transition:.15s}
+.fld:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+textarea.fld{resize:vertical;min-height:78px;line-height:1.6;font-family:inherit}
+.row{display:flex;gap:8px}
+.row>*{flex:1;min-width:0}
+.seg{display:flex;gap:6px;background:var(--code);padding:4px;border-radius:10px}
+.seg button{flex:1;border:none;background:transparent;padding:7px 6px;border-radius:7px;cursor:pointer;font-size:12.5px;color:var(--muted);transition:.15s}
+.seg button.on{background:var(--bg);color:var(--accent);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mini{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.55}
+.m-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--side);flex:0 0 auto}
+.m-foot .st{font-size:11.5px;color:var(--muted)}
+.btn{padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:7px}
+.err-txt{color:var(--err)}
+
+@media (max-width:800px){
+  .sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-100%);transition:transform .22s ease;box-shadow:var(--shadow)}
+  .sidebar.open{transform:none}
+  .burger{display:grid}
+  .wrap{padding:0 14px}
+  .empty h1{font-size:22px}
+  .cards{grid-template-columns:1fr}
+  .tb-title{max-width:38vw}
+  .msg.user .bd{max-width:88%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">H</div>
+      <b>Harness Lite</b><span>v1</span>
+    </div>
+    <button class="new-btn" id="btnNew">＋ 新建会话</button>
+    <div class="sess-list" id="sessList"></div>
+    <div class="side-foot"><i class="dot" id="sbDot"></i><span id="sbText">沙箱：内置 Ubuntu 22.04</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="icon-btn burger" id="btnBurger" title="会话列表">☰</button>
+        <span class="tb-title" id="tbTitle">新会话</span>
+        <span class="chip" id="chipMode">💬 聊天</span>
+      </div>
+      <button class="icon-btn" id="btnSettings" title="设置">
+        <svg class="gear" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="composer">
+      <div class="wrap">
+        <div class="box">
+          <textarea id="input" rows="1" placeholder="给 Harness 发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
+          <div class="bar">
+            <span class="hint" id="hint">就绪 · 未配置密钥</span>
+            <button class="send" id="btnSend" title="发送">↑</button>
+          </div>
+        </div>
+        <div class="foot-hint" id="footHint">内容由你配置的模型生成，注意密钥只保存在本机浏览器</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== 设置弹层 ===== -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <div class="m-head">
+      <h3>设置</h3>
+      <button class="icon-btn" id="btnClose" title="关闭">✕</button>
+    </div>
+    <div class="m-body">
+      <div class="sec">
+        <label>API 接口</label>
+        <div class="desc">OpenAI 兼容的 <code>chat/completions</code> 根地址，默认 DeepSeek 官方。</div>
+        <input class="fld" id="cfgBase" placeholder="https://api.deepseek.com">
+      </div>
+      <div class="sec">
+        <label>API Key</label>
+        <div class="desc">只写入本浏览器 localStorage，不上传任何第三方。</div>
+        <div class="row">
+          <input class="fld" id="cfgKey" type="password" placeholder="sk-…" autocomplete="off">
+          <button class="btn sm" id="btnEye" style="flex:0 0 auto">显示</button>
+        </div>
+      </div>
+      <div class="sec">
+        <label>模型</label>
+        <div class="desc">Agent 模式需要一个支持 function calling 的模型。</div>
+        <input class="fld" id="cfgModel" list="modelList" placeholder="deepseek-flash">
+        <datalist id="modelList">
+          <option value="deepseek-flash"></option>
+          <option value="deepseek-v4-pro"></option>
+          <option value="deepseek-chat"></option>
+          <option value="deepseek-reasoner"></option>
+          <option value="gpt-4o-mini"></option>
+          <option value="qwen-plus"></option>
+          <option value="glm-4-plus"></option>
+        </datalist>
+      </div>
+      <div class="sec">
+        <label>系统提示词</label>
+        <div class="desc">角色设定会作为 system 消息放在最前面；Agent 模式下会追加在工具说明之后。</div>
+        <textarea class="fld" id="cfgSys" placeholder="例如：你是一只说话简洁的猫娘助手，句尾带喵。"></textarea>
+      </div>
+      <div class="sec">
+        <label>模式</label>
+        <div class="desc">聊天模式只对话；Agent 模式给模型一套工具和一个 Linux 沙箱，让它自己动手。</div>
+        <div class="seg" id="segMode">
+          <button data-v="chat">💬 聊天模式</button>
+          <button data-v="agent">🛠 Agent 模式</button>
+        </div>
+      </div>
+      <div class="sec">
+        <label>Agent 沙箱</label>
+        <div class="desc">内置沙箱开箱即用（浏览器里的 Ubuntu 22.04 用户态，无内核无网络）；要真容器就自己起一个桥接服务——跑在<b>你自己那台电脑上</b>，网页只是把命令 POST 到那个地址，不经过任何第三方。</div>
+        <div class="seg" id="segSandbox">
+          <button data-v="local">内置沙箱</button>
+          <button data-v="bridge">我自己的容器</button>
+        </div>
+        <div class="mini" id="bridgeNote" style="display:none">
+          隔离程度取决于你怎么起桥接：<b>docker</b> 是真容器隔离；<b>proot-distro</b> 文件系统隔离但共享内核；<b>--backend local</b> 就是本机 shell，Agent 真的能 rm -rf，只建议在专门的玩具目录里用。
+        </div>
+        <input class="fld" id="cfgBridge" style="margin-top:8px" placeholder="http://127.0.0.1:8787  （你自己电脑上的桥接地址）">
+      </div>
+      <div class="sec">
+        <label>外观</label>
+        <div class="seg" id="segTheme">
+          <button data-v="light">浅色</button>
+          <button data-v="dark">深色</button>
+        </div>
+      </div>
+    </div>
+    <div class="m-foot">
+      <span class="st" id="connState">未测试连接</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="btnTest">测试连接</button>
+        <button class="btn primary" id="btnSave">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   0. 基础工具
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const LS_SESS = 'harnesslite.sessions.v1';
+const LS_CFG  = 'harnesslite.config.v1';
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* 轻量 Markdown → HTML */
+function inlineMd(s){
+  let t = esc(s);
+  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  t = t.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return t;
+}
+function md(src){
+  if(!src) return '';
+  const lines = String(src).replace(/\r/g,'').split('\n');
+  const out = []; let i = 0;
+  const closeList = () => {};
+  while(i < lines.length){
+    const line = lines[i];
+    if(/^\s*```/.test(line)){
+      const lang = line.replace(/^\s*```/,'').trim();
+      const buf = []; i++;
+      while(i < lines.length && !/^\s*```/.test(lines[i])){ buf.push(lines[i]); i++; }
+      i++;
+      out.push('<div class="code"><div class="code-lang">'+esc(lang||'code')+'</div><pre>'+esc(buf.join('\n'))+'</pre></div>');
+      continue;
+    }
+    if(/^\s*$/.test(line)){ i++; continue; }
+    let m;
+    if((m = line.match(/^(#{1,4})\s+(.*)$/))){
+      const lv = m[1].length;
+      out.push('<h'+lv+'>'+inlineMd(m[2])+'</h'+lv+'>'); i++; continue;
+    }
+    if(/^\s*(---+|\*\*\*+)\s*$/.test(line)){ out.push('<hr>'); i++; continue; }
+    if(/^\s*>\s?/.test(line)){
+      const buf = [];
+      while(i < lines.length && /^\s*>\s?/.test(lines[i])){ buf.push(lines[i].replace(/^\s*>\s?/,'')); i++; }
+      out.push('<blockquote>'+inlineMd(buf.join(' '))+'</blockquote>'); continue;
+    }
+    if(/^\s*[-*+]\s+/.test(line)){
+      const buf = [];
+      while(i < lines.length && /^\s*[-*+]\s+/.test(lines[i])){ buf.push('<li>'+inlineMd(lines[i].replace(/^\s*[-*+]\s+/,''))+'</li>'); i++; }
+      out.push('<ul>'+buf.join('')+'</ul>'); continue;
+    }
+    if(/^\s*\d+[.)]\s+/.test(line)){
+      const buf = [];
+      while(i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])){ buf.push('<li>'+inlineMd(lines[i].replace(/^\s*\d+[.)]\s+/,''))+'</li>'); i++; }
+      out.push('<ol>'+buf.join('')+'</ol>'); continue;
+    }
+    const buf = [];
+    while(i < lines.length && !/^\s*$/.test(lines[i]) && !/^\s*(```|#{1,4}\s|>|[-*+]\s|\d+[.)]\s)/.test(lines[i])){
+      buf.push(lines[i]); i++;
+    }
+    out.push('<p>'+inlineMd(buf.join('\n')).replace(/\n/g,'<br>')+'</p>');
+  }
+  return out.join('');
+}
+
+/* =========================================================
+   1. 配置
+   ========================================================= */
+const DEFAULT_CFG = {
+  baseUrl: 'https://api.deepseek.com',
+  apiKey: '',
+  model: 'deepseek-flash',
+  systemPrompt: '',
+  mode: 'chat',
+  sandbox: 'local',
+  bridgeUrl: 'http://127.0.0.1:8787',
+  theme: 'light'
+};
+let cfg = Object.assign({}, DEFAULT_CFG);
+try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(LS_CFG) || '{}')); } catch(e){}
+function saveCfg(){ try{ localStorage.setItem(LS_CFG, JSON.stringify(cfg)); }catch(e){} }
+
+function endpoint(){
+  let b = (cfg.baseUrl || '').trim().replace(/\/+$/, '');
+  if(!b) b = 'https://api.deepseek.com';
+  if(/\/chat\/completions$/.test(b)) return b;
+  if(/\/v\d+$/.test(b)) return b + '/chat/completions';
+  return b + '/v1/chat/completions';
+}
+function modelsUrl(){
+  let b = (cfg.baseUrl || '').trim().replace(/\/+$/, '') || 'https://api.deepseek.com';
+  b = b.replace(/\/chat\/completions$/, '');
+  return /\/v\d+$/.test(b) ? b + '/models' : b + '/v1/models';
+}
+
+/* =========================================================
+   2. 会话状态
+   ========================================================= */
+let sessions = [];
+let curId = null;
+try { sessions = JSON.parse(localStorage.getItem(LS_SESS) || '[]') || []; } catch(e){ sessions = []; }
+
+function persist(){
+  try{
+    const trimmed = sessions.slice(0, 60);
+    localStorage.setItem(LS_SESS, JSON.stringify(trimmed));
+  }catch(e){ /* 配额超了就不落盘 */ }
+}
+function cur(){ return sessions.find(s => s.id === curId) || null; }
+function newSession(){
+  const s = { id: uid(), title: '新会话', messages: [], createdAt: Date.now(), usage: {p:0, c:0} };
+  sessions.unshift(s); curId = s.id;
+  persist(); renderSidebar(); renderChat(); $('input').focus();
+}
+function titleFrom(text){
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  return t.length > 24 ? t.slice(0, 24) + '…' : (t || '新会话');
+}
+
+/* =========================================================
+   3. 侧边栏 / 顶栏渲染
+   ========================================================= */
+function renderSidebar(){
+  const box = $('sessList');
+  box.innerHTML = sessions.map(s => {
+    const n = s.messages.filter(m => m.role === 'user').length;
+    return '<div class="sess'+(s.id===curId?' active':'')+'" data-id="'+s.id+'">'+
+      '<span class="ic">'+(s.mode==='agent'?'🛠':'💬')+'</span>'+
+      '<span class="t">'+esc(s.title||'新会话')+'</span>'+
+      (n?'<span class="badge">'+n+'</span>':'')+
+      '<button class="del" data-del="'+s.id+'" title="删除会话">✕</button>'+
+    '</div>';
+  }).join('') || '<div style="padding:14px 10px;font-size:12px;color:var(--muted)">还没有会话，点上面新建一个喵。</div>';
+  box.querySelectorAll('.sess').forEach(el => {
+    el.onclick = e => {
+      if(e.target.dataset.del) return;
+      curId = el.dataset.id; persist(); renderSidebar(); renderChat(); closeSidebarOnMobile();
+    };
+  });
+  box.querySelectorAll('[data-del]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const id = btn.dataset.del;
+      if(!confirm('删掉这个会话？')) return;
+      sessions = sessions.filter(s => s.id !== id);
+      delete SANDBOX[id];
+      if(curId === id) curId = sessions[0] ? sessions[0].id : null;
+      persist(); renderSidebar(); renderChat();
+    };
+  });
+}
+function renderTop(){
+  const s = cur();
+  $('tbTitle').textContent = s ? (s.title||'新会话') : '新会话';
+  const chip = $('chipMode');
+  if(cfg.mode === 'agent'){ chip.className = 'chip agent'; chip.textContent = '🛠 Agent'; }
+  else { chip.className = 'chip'; chip.textContent = '💬 聊天'; }
+  $('sbText').textContent = cfg.sandbox === 'bridge'
+    ? '沙箱：本机容器（自建桥接）'
+    : '沙箱：内置 Ubuntu 22.04';
+  $('sbDot').style.background = (cfg.sandbox === 'bridge' ? 'var(--accent)' : 'var(--ok)');
+  updateHint();
+}
+function updateHint(){
+  const s = cur();
+  const p = s && s.usage ? s.usage.p : 0, c = s && s.usage ? s.usage.c : 0;
+  const fmt = n => n >= 1000 ? (n/1000).toFixed(1) + 'k' : String(n);
+  const tk = (p||c) ? ' · ↑' + fmt(p) + ' ↓' + fmt(c) + ' tok' : '';
+  const keyOk = !!(cfg.apiKey && cfg.apiKey.trim());
+  $('hint').textContent = (keyOk ? (cfg.mode==='agent' ? 'Agent 模式 · 工具已就绪' : '聊天模式 · 已就绪') : '未配置 API Key，点右上角设置') + tk;
+}
+
+/* =========================================================
+   4. 沙箱：浏览器内的 Ubuntu 22.04 用户态
+   ========================================================= */
+const SANDBOX = {};   // sessionId -> state
+
+function createVFS(){
+  const f = content => ({ type:'file', content });
+  const d = (children) => ({ type:'dir', children: children || {} });
+  return d({
+    home: d({ ubuntu: d({
+      'welcome.txt': f('欢迎来到 Harness Lite 沙箱。\n这是一个运行在浏览器里的 Ubuntu 22.04 LTS 用户态模拟：\n- 有虚拟文件系统、常用 coreutils、管道与重定向\n- 没有真实内核、没有网络、没有 dpkg / python\n- 刷新页面后沙箱会重置\n'),
+      'notes.md': f('# 待办\n\n- 让 Agent 在这里建个小项目\n- 试试 ls -l / tree\n'),
+      projects: d({})
+    })}),
+    root: d({ '.bashrc': f('export PS1="\\u@\\h:\\w\\$ "\n') }),
+    etc: d({
+      'os-release': f('PRETTY_NAME="Ubuntu 22.04.4 LTS"\nNAME="Ubuntu"\nVERSION_ID="22.04"\nVERSION="22.04.4 LTS (Jammy Jellyfish)"\nVERSION_CODENAME=jammy\nID=ubuntu\nID_LIKE=debian\nHOME_URL="https://www.ubuntu.com/"\nUBUNTU_CODENAME=jammy\n'),
+      hostname: f('ubuntu-2204\n'),
+      issue: f('Ubuntu 22.04.4 LTS \\n \\l\n'),
+      passwd: f('root:x:0:0:root:/root:/bin/bash\nubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash\n'),
+      hosts: f('127.0.0.1 localhost\n127.0.1.1 ubuntu-2204\n')
+    }),
+    usr: d({ bin: d({}), sbin: d({}), share: d({ doc: d({}) }), lib: d({}) }),
+    bin: d({}), sbin: d({}), lib: d({}), lib64: d({}), boot: d({}),
+    opt: d({}), srv: d({}), mnt: d({}), media: d({}),
+    tmp: d({}),
+    var: d({ log: d({ 'syslog': f('Dec 26 06:00:00 ubuntu-2204 systemd[1]: Started Session 1 of user ubuntu.\n') }), www: d({}) }),
+    proc: d({ version: f('Linux version 5.15.0-91-generic (buildd@lcy02-amd64-045) (gcc 11.4.0) #101-Ubuntu SMP\n'), cpuinfo: f('processor\t: 0\nmodel name\t: Virtual CPU @ 2.4GHz\n') })
+  });
+}
+
+function sbOf(id){
+  if(!SANDBOX[id]){
+    SANDBOX[id] = { fs: createVFS(), cwd: '/home/ubuntu', user: 'ubuntu', host: 'ubuntu-2204', vars: { HOME:'/home/ubuntu', USER:'ubuntu', SHELL:'/bin/bash', PWD:'/home/ubuntu', LANG:'C.UTF-8' }, installed: {} };
+  }
+  return SANDBOX[id];
+}
+function normPath(cwd, p){
+  const parts = p.startsWith('/') ? [] : cwd.split('/').filter(Boolean);
+  for(const seg of String(p).split('/')){
+    if(!seg || seg === '.') continue;
+    if(seg === '..'){ parts.pop(); continue; }
+    parts.push(seg);
+  }
+  return '/' + parts.join('/');
+}
+function nodeAt(sb, path){
+  let n = sb.fs;
+  for(const seg of String(path).split('/').filter(Boolean)){
+    if(!n || n.type !== 'dir' || !n.children[seg]) return null;
+    n = n.children[seg];
+  }
+  return n;
+}
+function parentOf(sb, path){
+  const parts = String(path).split('/').filter(Boolean);
+  const name = parts.pop();
+  let n = sb.fs;
+  for(const seg of parts){ if(!n || n.type!=='dir' || !n.children[seg]) return null; n = n.children[seg]; }
+  return { dir: n, name };
+}
+function expand(sb, str){
+  return String(str).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, k) => {
+    if(k === 'PWD') return sb.cwd;
+    return sb.vars[k] != null ? sb.vars[k] : '';
+  }).replace(/^~(?=\/|$)/, sb.vars.HOME);
+}
+function tokenize(line){
+  const out = []; let cur = ''; let q = null; let has = false;
+  for(let i = 0; i < line.length; i++){
+    const ch = line[i];
+    if(q){
+      if(ch === q){ q = null; continue; }
+      if(ch === '\\' && q === '"' && i+1 < line.length){ cur += line[++i]; continue; }
+      cur += ch; has = true; continue;
+    }
+    if(ch === '"' || ch === "'"){ q = ch; has = true; continue; }
+    if(ch === '|'){ if(has){ out.push(cur); cur=''; has=false; } out.push('|'); continue; }
+    if(ch === '>' || ch === '<'){
+      if(has){ out.push(cur); cur=''; has=false; }
+      if(ch === '>' && line[i+1] === '>'){ out.push('>>'); i++; }
+      else out.push(ch);
+      continue;
+    }
+    if(/\s/.test(ch)){ if(has){ out.push(cur); cur=''; has=false; } continue; }
+    cur += ch; has = true;
+  }
+  if(has) out.push(cur);
+  return out;
+}
+function fmtSize(n){ return n < 1024 ? n + '' : (n/1024).toFixed(1) + 'K'; }
+function fileSize(n){ return n && n.type === 'file' ? n.content.length : 4096; }
+function stamp(){ return 'Dec 26 06:30'; }
+
+function runCmd(sb, tokens, stdin){
+  const cmd = tokens[0] || '';
+  const args = tokens.slice(1);
+  const e = (msg, code) => ({ out: msg.endsWith('\n') ? msg : msg + '\n', code: code == null ? 1 : code });
+  const ok = out => ({ out: out || '', code: 0 });
+  const flags = args.filter(a => a.startsWith('-') && a !== '-');
+  const plain = args.filter(a => !a.startsWith('-') || a === '-');
+  const F = s => flags.some(f => f.includes(s));
+
+  const readFile = (p) => {
+    const n = nodeAt(sb, normPath(sb.cwd, p));
+    if(!n) return { err: 'cat: ' + p + ': No such file or directory' };
+    if(n.type === 'dir') return { err: 'cat: ' + p + ': Is a directory' };
+    return { text: n.content };
+  };
+
+  switch(cmd){
+    case 'help': return ok([
+      'Harness Lite 沙箱支持的命令：',
+      '  文件      ls cd pwd cat echo touch mkdir rm cp mv tree find head tail wc grep sort uniq',
+      '  系统      uname whoami id hostname date uptime df free ps env export which clear',
+      '  shell     |  >  >>  &&  ;  $VAR  ~',
+      '  说明      这是浏览器内的用户态模拟：没有真实内核、网络和 dpkg/python。',
+      '            需要真实容器请在设置里切到「远程 Ubuntu 22.04」并自建桥接。'
+    ].join('\n'));
+    case 'pwd': return ok(sb.cwd + '\n');
+    case 'cd': {
+      const target = plain[0] ? expand(sb, plain[0]) : sb.vars.HOME;
+      const p = normPath(sb.cwd, target);
+      const n = nodeAt(sb, p);
+      if(!n) return e('bash: cd: ' + target + ': No such file or directory');
+      if(n.type !== 'dir') return e('bash: cd: ' + target + ': Not a directory');
+      sb.cwd = p || '/'; sb.vars.PWD = sb.cwd; return ok('');
+    }
+    case 'ls': {
+      const target = plain[0] ? expand(sb, plain[0]) : '.';
+      const p = normPath(sb.cwd, target);
+      const n = nodeAt(sb, p);
+      if(!n) return e('ls: cannot access \'' + target + '\': No such file or directory');
+      if(n.type === 'file') return ok(target + '\n');
+      let names = Object.keys(n.children);
+      if(!F('a')) names = names.filter(x => !x.startsWith('.'));
+      names.sort();
+      if(!names.length) return ok('');
+      if(F('l')){
+        const rows = names.map(name => {
+          const c = n.children[name];
+          const perm = c.type === 'dir' ? 'drwxr-xr-x' : '-rw-r--r--';
+          const size = c.type === 'dir' ? '4096' : String(c.content.length).padStart(5);
+          return perm + ' 1 ubuntu ubuntu ' + size + ' ' + stamp() + ' ' + name + (c.type === 'dir' ? '/' : '');
+        });
+        return ok(rows.join('\n') + '\n');
+      }
+      if(F('1')) return ok(names.join('\n') + '\n');
+      return ok(names.join('  ') + '\n');
+    }
+    case 'cat': {
+      if(!plain.length) return ok(stdin || '');
+      let out = '';
+      for(const f of plain){
+        const r = readFile(expand(sb, f));
+        if(r.err) return e(r.err);
+        out += r.text;
+      }
+      return ok(out);
+    }
+    case 'echo': {
+      let txt = args.filter(a => a !== '>' && a !== '>>').join(' ');
+      return ok(expand(sb, txt) + '\n');
+    }
+    case 'touch': {
+      if(!plain.length) return e('touch: missing file operand');
+      for(const f of plain){
+        const p = normPath(sb.cwd, f);
+        const par = parentOf(sb, p);
+        if(!par || par.dir.type !== 'dir') return e('touch: cannot touch \'' + f + '\': No such file or directory');
+        if(!par.dir.children[par.name]) par.dir.children[par.name] = { type:'file', content:'' };
+      }
+      return ok('');
+    }
+    case 'mkdir': {
+      if(!plain.length) return e('mkdir: missing operand');
+      for(const f of plain){
+        let p = normPath(sb.cwd, f);
+        const segs = p.split('/').filter(Boolean);
+        let n = sb.fs;
+        for(let i = 0; i < segs.length; i++){
+          const last = i === segs.length - 1;
+          if(!n.children[segs[i]]){
+            if(!last && !F('p')) return e('mkdir: cannot create directory \'' + f + '\': No such file or directory');
+            n.children[segs[i]] = { type:'dir', children:{} };
+          } else if(last && n.children[segs[i]].type === 'file'){
+            return e('mkdir: cannot create directory \'' + f + '\': File exists');
+          }
+          n = n.children[segs[i]];
+        }
+      }
+      return ok('');
+    }
+    case 'rm': {
+      if(!plain.length) return e('rm: missing operand');
+      const res = [];
+      for(const f of plain){
+        const p = normPath(sb.cwd, f);
+        const par = parentOf(sb, p);
+        const node = par && par.dir.children[par.name];
+        if(!node){ if(F('f')) continue; res.push('rm: cannot remove \'' + f + '\': No such file or directory'); continue; }
+        if(node.type === 'dir' && !F('r') && !F('R')){ res.push('rm: cannot remove \'' + f + '\': Is a directory'); continue; }
+        delete par.dir.children[par.name];
+      }
+      return res.length ? e(res.join('\n')) : ok('');
+    }
+    case 'cp': case 'mv': {
+      if(plain.length < 2) return e(cmd + ': missing destination file operand');
+      const src = normPath(sb.cwd, expand(sb, plain[0]));
+      const dstRaw = expand(sb, plain[1]);
+      let dst = normPath(sb.cwd, dstRaw);
+      const sn = nodeAt(sb, src);
+      if(!sn) return e(cmd + ': cannot stat \'' + plain[0] + '\': No such file or directory');
+      if(sn.type === 'dir' && !F('r') && cmd === 'cp') return e('cp: -r not specified; omitting directory \'' + plain[0] + '\'');
+      let dn = nodeAt(sb, dst);
+      let dirC = null, nameC = null;
+      if(dn && dn.type === 'dir'){
+        const parts = src.split('/').filter(Boolean);
+        const last = parts[parts.length-1];
+        if(dn.children[last] && cmd === 'cp'){
+          const cp = nodeAt(sb, dst + '/' + last);
+          if(cp.type === 'dir'){ dirC = cp; nameC = null; }
+        }
+        if(!dirC && !nameC){ dirC = dn; nameC = last; }
+      } else {
+        const par = parentOf(sb, dst);
+        if(!par || par.dir.type !== 'dir') return e(cmd + ': cannot create \'' + plain[1] + '\': No such file or directory');
+        dirC = par.dir; nameC = par.name;
+      }
+      if(cmd === 'mv'){
+        const sParts = src.split('/').filter(Boolean);
+        const sName = sParts.pop();
+        let sp = sb.fs;
+        for(const seg of sParts){ sp = sp.children[seg]; }
+        delete sp.children[sName];
+        dirC.children[nameC || sName] = sn;
+      } else {
+        dirC.children[nameC] = JSON.parse(JSON.stringify(sn));
+      }
+      return ok('');
+    }
+    case 'tree': {
+      const target = plain[0] ? plain[0] : '.';
+      const root = nodeAt(sb, normPath(sb.cwd, expand(sb, target)));
+      if(!root) return e('tree: ' + target + ': No such file or directory');
+      const lines = [target]; let dirs = 0, files = 0;
+      (function walk(node, prefix){
+        if(node.type !== 'dir') return;
+        const names = Object.keys(node.children).filter(x => !x.startsWith('.')).sort();
+        names.forEach((name, i) => {
+          const last = i === names.length - 1;
+          const c = node.children[name];
+          lines.push(prefix + (last ? '└── ' : '├── ') + name + (c.type === 'dir' ? '/' : ''));
+          if(c.type === 'dir'){ dirs++; walk(c, prefix + (last ? '    ' : '│   ')); } else files++;
+        });
+      })(root, '');
+      lines.push('', dirs + ' directories, ' + files + ' files');
+      return ok(lines.join('\n') + '\n');
+    }
+    case 'find': {
+      const start = plain[0] || '.';
+      let pat = null;
+      const ni = args.indexOf('-name');
+      if(ni >= 0 && args[ni+1]) pat = args[ni+1].replace(/^['"]|['"]$/g, '');
+      const base = normPath(sb.cwd, expand(sb, start));
+      const root = nodeAt(sb, base);
+      if(!root) return e('find: \'' + start + '\': No such file or directory');
+      const res = [];
+      const rx = pat ? new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$') : null;
+      (function walk(p, node){
+        if(!rx || rx.test(p.split('/').filter(Boolean).pop() || '')) res.push(p || '/');
+        if(node.type === 'dir') Object.keys(node.children).forEach(k => walk((p === '/' ? '' : p) + '/' + k, node.children[k]));
+      })(base, root);
+      return ok(res.join('\n') + (res.length ? '\n' : ''));
+    }
+    case 'head': case 'tail': {
+      const ni = args.indexOf('-n');
+      const n = ni >= 0 ? parseInt(args[ni+1], 10) || 10 : 10;
+      const txt = plain.length ? (readFile(expand(sb, plain[0])).text || '') : (stdin || '');
+      const ls = txt.split('\n');
+      if(ls[ls.length-1] === '') ls.pop();
+      return ok((cmd === 'head' ? ls.slice(0, n) : ls.slice(-n)).join('\n') + (ls.length ? '\n' : ''));
+    }
+    case 'wc': {
+      const txt = plain.length ? (readFile(expand(sb, plain[0])).text || '') : (stdin || '');
+      const ls = txt.split('\n').filter((_, i, a) => i < a.length - 1 || a[i] !== '');
+      if(F('l')) return ok(String(ls.length).padStart(7) + (plain.length ? ' ' + plain[0] : '') + '\n');
+      if(F('w')) return ok(String(txt.split(/\s+/).filter(Boolean).length).padStart(7) + (plain.length ? ' ' + plain[0] : '') + '\n');
+      if(F('c')) return ok(String(txt.length).padStart(7) + (plain.length ? ' ' + plain[0] : '') + '\n');
+      return ok('  ' + ls.length + '  ' + txt.split(/\s+/).filter(Boolean).length + ' ' + txt.length + (plain.length ? ' ' + plain[0] : '') + '\n');
+    }
+    case 'grep': {
+      const pats = args.filter(a => !a.startsWith('-') && args[args.indexOf(a)-1] !== '-e');
+      const pat = pats[0]; if(!pat) return e('usage: grep PATTERN [FILE...]');
+      const files = pats.slice(1);
+      const rx = new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), F('i') ? 'i' : '');
+      const scan = (txt, label) => txt.split('\n').filter(l => rx.test(l))
+        .map((l, i) => (F('n') ? (i+1) + ':' : '') + (files.length > 1 && label ? label + ':' : '') + l).join('\n');
+      if(!files.length) return ok(scan(stdin || '', '') + (stdin ? '\n' : ''));
+      let out = [];
+      for(const f of files){
+        const r = readFile(expand(sb, f));
+        if(r.err) return e(r.err);
+        const s = scan(r.text, f);
+        if(s) out.push(s);
+      }
+      return ok(out.length ? out.join('\n') + '\n' : '');
+    }
+    case 'sort': {
+      const txt = plain.length ? (readFile(expand(sb, plain[0])).text || '') : (stdin || '');
+      return ok(txt.split('\n').filter(Boolean).sort().join('\n') + '\n');
+    }
+    case 'uniq': {
+      const txt = stdin || '';
+      const ls = txt.split('\n').filter(Boolean);
+      return ok(ls.filter((l, i) => l !== ls[i-1]).join('\n') + '\n');
+    }
+    case 'uname': {
+      if(F('a')) return ok('Linux ubuntu-2204 5.15.0-91-generic #101-Ubuntu SMP Fri Nov 17 13:29:04 UTC 2023 x86_64 x86_64 x86_64 GNU/Linux\n');
+      return ok('Linux\n');
+    }
+    case 'whoami': return ok(sb.user + '\n');
+    case 'id': return ok('uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),4(adm),27(sudo)\n');
+    case 'hostname': return ok(sb.host + '\n');
+    case 'date': return ok(new Date().toString() + '\n');
+    case 'uptime': return ok(' 06:30:00 up 12 min,  1 user,  load average: 0.08, 0.03, 0.01\n');
+    case 'df': return ok('Filesystem      Size  Used Avail Use% Mounted on\noverlay         9.8G  1.2G  8.1G  13% /\ntmpfs           512M     0  512M   0% /dev/shm\n');
+    case 'free': return ok('               total        used        free      shared  buff/cache   available\nMem:           1.9Gi       312Mi       1.2Gi       1.0Mi       412Mi       1.5Gi\nSwap:             0B          0B          0B\n');
+    case 'ps': return ok('    PID TTY          TIME CMD\n      1 ?        00:00:00 init\n     42 pts/0    00:00:00 bash\n    301 pts/0    00:00:00 ps\n');
+    case 'top': return e('top: 交互式视图在沙箱中不可用（top）');
+    case 'env': return ok(Object.keys(sb.vars).map(k => k + '=' + sb.vars[k]).join('\n') + '\n');
+    case 'export': {
+      args.forEach(a => { const m = a.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/); if(m) sb.vars[m[1]] = m[2].replace(/^["']|["']$/g, ''); });
+      return ok('');
+    }
+    case 'which': {
+      const bins = ['ls','cd','cat','echo','grep','find','tree','bash','python3','git','node','apt'];
+      const t = plain[0];
+      if(!t) return e('which: missing argument');
+      if(bins.includes(t) && !['python3','git','node'].includes(t)) return ok('/usr/bin/' + t + '\n');
+      return e('which: no ' + t + ' in (/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin)', 1);
+    }
+    case 'sudo': {
+      if(!plain.length) return e('usage: sudo command');
+      const rest = args.filter(a => !a.startsWith('-') || a === '-');
+      const idx = args.indexOf(rest[0]);
+      return runCmd(sb, args.slice(idx), stdin);
+    }
+    case 'apt': case 'apt-get': {
+      const sub = plain[0] || '';
+      return ok('Reading package lists... Done\nBuilding dependency tree... Done\n' +
+        '提示：内置沙箱没有真实 dpkg 与网络，命令只是模拟回显，软件包不会被真正安装。\n');
+    }
+    case 'python3': case 'python': case 'node': case 'npm': case 'pip': case 'pip3': {
+      return e(cmd + ': 内置沙箱未提供解释器。需要真实运行时请在设置里切换到「远程 Ubuntu 22.04」容器。');
+    }
+    case 'git': return e('git: 内置沙箱未安装 git（无网络）。切到远程容器模式即可使用真实 git。');
+    case 'curl': case 'wget': return e(cmd + ': (6) 无法解析主机：内置沙箱没有网络访问。');
+    case 'ping': return e('ping: 沙箱无网络');
+    case 'clear': return ok('\u0000CLEAR');
+    case 'exit': case 'logout': return ok('logout\n');
+    case '': return ok('');
+    default: return e('bash: ' + cmd + ': command not found');
+  }
+}
+
+function runPipeline(sb, tokens, stdin){
+  // 处理重定向
+  let redir = null, redirFile = null;
+  const clean = [];
+  for(let i = 0; i < tokens.length; i++){
+    if(tokens[i] === '>'){ redir = '>'; redirFile = tokens[++i]; continue; }
+    if(tokens[i] === '>>'){ redir = '>>'; redirFile = tokens[++i]; continue; }
+    if(tokens[i] === '<'){ i++; continue; }
+    clean.push(tokens[i]);
+  }
+  const segs = [];
+  let curSeg = [];
+  clean.forEach(t => { if(t === '|'){ segs.push(curSeg); curSeg = []; } else curSeg.push(t); });
+  segs.push(curSeg);
+  let input = stdin || '', out = '', code = 0;
+  for(const seg of segs){
+    if(!seg.length) continue;
+    const r = runCmd(sb, seg, input);
+    out = r.out; code = r.code;
+    input = r.out;
+  }
+  if(redirFile){
+    const p = normPath(sb.cwd, redirFile);
+    const par = parentOf(sb, p);
+    if(!par) return { out: 'bash: ' + redirFile + ': No such file or directory\n', code: 1 };
+    if(redir === '>>' && par.dir.children[par.name] && par.dir.children[par.name].type === 'file'){
+      par.dir.children[par.name].content += out;
+    } else {
+      par.dir.children[par.name] = { type:'file', content: out };
+    }
+    return { out: '', code: 0 };
+  }
+  return { out, code };
+}
+
+function runShell(sbish, line){
+  const chunks = [];
+  let buf = '', q = null;
+  for(let i = 0; i < line.length; i++){
+    const ch = line[i];
+    if(q){ buf += ch; if(ch === q) q = null; continue; }
+    if(ch === '"' || ch === "'"){ q = ch; buf += ch; continue; }
+    if(ch === ';' ){ chunks.push(buf); buf = ''; continue; }
+    if(ch === '&' && line[i+1] === '&'){ chunks.push(buf); buf = ''; i++; continue; }
+    buf += ch;
+  }
+  chunks.push(buf);
+  let out = '', code = 0;
+  for(const c of chunks){
+    if(!c.trim()) continue;
+    const r = runPipeline(sbish, tokenize(c), '');
+    out += (r.out === '\u0000CLEAR' ? '' : r.out);
+    code = r.code;
+  }
+  return { out, code };
+}
+
+/* =========================================================
+   5. 模型调用
+   ========================================================= */
+function headers(){
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (cfg.apiKey || '').trim() };
+}
+function friendlyErr(status, text){
+  let msg = text || '';
+  try { const j = JSON.parse(text); msg = (j.error && (j.error.message || j.error)) || j.message || text; } catch(e){}
+  if(status === 401 || status === 403) return '认证失败（' + status + '）：API Key 不对或没有该模型的权限。' + (msg ? '\n' + msg : '');
+  if(status === 402) return '余额不足（402）：' + msg;
+  if(status === 404) return '接口不存在（404）：检查 API 接口地址，是否正确以 /v1 结尾。\n' + msg;
+  if(status === 429) return '限流或超配额（429）：稍等再试。\n' + msg;
+  return '请求失败（' + status + '）：' + msg;
+}
+
+async function streamChat({ messages, tools, signal }, onEvent){
+  if(!cfg.apiKey || !cfg.apiKey.trim()) throw new Error('还没填 API Key，点右上角设置喵。');
+  const body = { model: (cfg.model || 'deepseek-flash').trim(), messages, stream: true };
+  if(tools && tools.length){ body.tools = tools; body.tool_choice = 'auto'; }
+
+  const post = b => fetch(endpoint(), { method:'POST', headers: headers(), body: JSON.stringify(b), signal });
+
+  let res = await post(Object.assign({}, body, { stream_options: { include_usage: true } }));
+  if(!res.ok && res.status === 400){
+    const t = await res.clone().text().catch(() => '');
+    if(/stream_options|unrecognized|unknown|extra/i.test(t)) res = await post(body);
+    else throw new Error(friendlyErr(400, t));
+  }
+  if(!res.ok){
+    const t = await res.text().catch(() => '');
+    throw new Error(friendlyErr(res.status, t));
+  }
+  if(!res.body) throw new Error('这个接口没有返回流式响应，换个接口地址试试。');
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', done = false;
+  const calls = [];
+  while(!done){
+    const r = await reader.read();
+    if(r.done) break;
+    buf += dec.decode(r.value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for(let raw of lines){
+      raw = raw.trim();
+      if(!raw || raw.startsWith(':') || !raw.startsWith('data:')) continue;
+      const data = raw.slice(5).trim();
+      if(data === '[DONE]'){ done = true; break; }
+      let j; try { j = JSON.parse(data); } catch(e){ continue; }
+      if(j.usage) onEvent({ type:'usage', usage: j.usage });
+      if(j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+      const ch = j.choices && j.choices[0];
+      if(!ch) continue;
+      const d = ch.delta || {};
+      if(d.reasoning_content) onEvent({ type:'reasoning', text: d.reasoning_content });
+      if(d.content) onEvent({ type:'text', text: d.content });
+      if(d.tool_calls){
+        for(const tc of d.tool_calls){
+          const i = tc.index == null ? 0 : tc.index;
+          if(!calls[i]) calls[i] = { id:'', name:'', args:'' };
+          if(tc.id) calls[i].id = tc.id;
+          if(tc.function && tc.function.name) calls[i].name += tc.function.name;
+          if(tc.function && tc.function.arguments) calls[i].args += tc.function.arguments;
+        }
+      }
+    }
+  }
+  const finalCalls = calls.filter(Boolean);
+  if(finalCalls.length) onEvent({ type:'tool_calls', calls: finalCalls });
+}
+
+/* =========================================================
+   6. Agent 工具
+   ========================================================= */
+const TOOLS = [
+  { type:'function', function:{ name:'bash', description:'在 Ubuntu 22.04 沙箱里执行一条 shell 命令，返回 stdout/stderr 与退出码。支持管道、重定向、常用 coreutils。', parameters:{ type:'object', properties:{ command:{ type:'string', description:'要执行的命令，例如 "ls -la /home/ubuntu"' } }, required:['command'] } } },
+  { type:'function', function:{ name:'read_file', description:'读取沙箱内某个文件的完整内容。', parameters:{ type:'object', properties:{ path:{ type:'string', description:'绝对或相对路径' } }, required:['path'] } } },
+  { type:'function', function:{ name:'write_file', description:'把内容写入沙箱内的文件（覆盖写入，父目录不存在会自动创建）。', parameters:{ type:'object', properties:{ path:{ type:'string' }, content:{ type:'string' } }, required:['path','content'] } } },
+  { type:'function', function:{ name:'list_dir', description:'列出目录内容（类似 ls -l）。', parameters:{ type:'object', properties:{ path:{ type:'string' } }, required:['path'] } } }
+];
+
+function truncate(s, n){ s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '\n…（已截断，共 ' + s.length + ' 字符）' : s; }
+
+async function execTool(name, argsStr){
+  let a = {};
+  try { a = JSON.parse(argsStr || '{}'); } catch(e){ return '工具参数不是合法 JSON：' + argsStr; }
+  const sb = sbOf(curId);
+  try{
+    if(name === 'bash'){
+      const command = a.command || '';
+      if(!command.trim()) return '空命令。';
+      if(cfg.sandbox === 'bridge'){
+        const base = (cfg.bridgeUrl || '').replace(/\/+$/, '');
+        const r = await fetch(base + '/exec', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ command, timeout: 120 }) });
+        if(!r.ok) return '桥接服务返回 HTTP ' + r.status + '：' + (await r.text()).slice(0, 500);
+        const j = await r.json();
+        let out = (j.stdout || '') + (j.stderr ? (j.stdout ? '\n' : '') + j.stderr : '');
+        return truncate('$ ' + command + '\n' + out + '\n[exit ' + (j.code == null ? 0 : j.code) + ']', 8000);
+      }
+      const r = runShell(sb, command);
+      return truncate('$ ' + command + '\n' + r.out + (r.code ? '\n[exit ' + r.code + ']' : ''), 8000);
+    }
+    if(name === 'read_file'){
+      const p = normPath(sb.cwd, a.path || '.');
+      const n = nodeAt(sb, p);
+      if(!n) return '文件不存在：' + a.path;
+      if(n.type === 'dir') return a.path + ' 是目录，用 list_dir。';
+      return truncate(n.content, 12000);
+    }
+    if(name === 'write_file'){
+      const p = normPath(sb.cwd, a.path || '');
+      if(!a.path) return '缺少 path。';
+      const par = parentOf(sb, p);
+      if(!par) return '路径非法：' + a.path;
+      // 自动建父目录
+      let n = sb.fs;
+      for(const seg of String(p).split('/').filter(Boolean).slice(0, -1)){
+        if(!n.children[seg]) n.children[seg] = { type:'dir', children:{} };
+        n = n.children[seg];
+      }
+      par.dir.children[par.name] = { type:'file', content: String(a.content == null ? '' : a.content) };
+      return '已写入 ' + p + '（' + String(a.content || '').length + ' 字符）';
+    }
+    if(name === 'list_dir'){
+      const p = normPath(sb.cwd, a.path || '.');
+      const n = nodeAt(sb, p);
+      if(!n) return '目录不存在：' + a.path;
+      if(n.type === 'file') return p + ' 是文件，不是目录。';
+      const names = Object.keys(n.children).sort();
+      if(!names.length) return p + ' 是空目录。';
+      return p + ':\n' + names.map(x => {
+        const c = n.children[x];
+        return (c.type === 'dir' ? 'd ' : '- ') + x + (c.type === 'dir' ? '/' : '  (' + c.content.length + 'B)');
+      }).join('\n');
+    }
+    return '未知工具：' + name;
+  }catch(err){
+    return '工具执行出错：' + (err && err.message ? err.message : err);
+  }
+}
+
+/* =========================================================
+   7. 系统提示词
+   ========================================================= */
+function chatSystem(){
+  const base = '你是 Harness Lite 的对话助手，回答简洁、准确，能直接给出可用的结果。';
+  return cfg.systemPrompt ? base + '\n\n' + cfg.systemPrompt : base;
+}
+function agentSystem(){
+  const env = cfg.sandbox === 'bridge'
+    ? '你运行在用户自己机器上的真实 Ubuntu 22.04 LTS 容器里（通过本机桥接服务执行），bash 工具会真实执行命令，有网络与 dpkg。因此：只在该容器的工作目录内操作，不要执行破坏性系统命令（如 rm -rf /、格式化磁盘、修改宿主机路径），需要清理时限定在项目目录内。'
+    : '你运行在内置沙箱中：一个用 JavaScript 实现的 Ubuntu 22.04 用户态模拟。有虚拟文件系统与常用 coreutils，但没有真实内核、没有网络、没有 dpkg 与 python/node/git。不要尝试安装软件包。';
+  const rules = [
+    '你是 Harness Lite 的自主 Agent。原则：模型负责思考，Harness 负责工具、沙箱与会话。',
+    env,
+    '工作方式：',
+    '1. 先观察再动手：需要了解环境时用 bash / list_dir，不要凭空假设文件内容。',
+    '2. 写入文件用 write_file，读取用 read_file，不要用 heredoc 拼长文件。',
+    '3. 每一步只做一件小事，命令短、目的明确，禁止重复执行同一条命令。',
+    '4. 只能依据工具真实返回的内容说话，绝不编造命令输出或文件内容。',
+    '5. 完成后用中文简短总结：做了什么、结果如何、下一步可选什么。'
+  ];
+  let s = rules.join('\n');
+  if(cfg.systemPrompt) s += '\n\n用户附加设定（优先遵守角色与语气，但不能违反上面的工具规则）：\n' + cfg.systemPrompt;
+  return s;
+}
+function buildApi(sess, isAgent){
+  const out = [];
+  const sys = isAgent ? agentSystem() : chatSystem();
+  if(sys) out.push({ role:'system', content: sys });
+  for(const m of sess.messages){
+    if(m.role === 'user') out.push({ role:'user', content: m.content });
+    else if(m.role === 'assistant'){
+      if(m.toolCalls && m.toolCalls.length){
+        out.push({ role:'assistant', content: m.content || '', tool_calls: m.toolCalls.map(c => ({ id: c.id, type:'function', function:{ name: c.name, arguments: c.args || '{}' } })) });
+        for(const t of (m.tools || [])) out.push({ role:'tool', tool_call_id: t.id, content: t.output });
+      } else if(m.content){
+        out.push({ role:'assistant', content: m.content });
+      }
+    }
+  }
+  return out;
+}
+
+/* =========================================================
+   8. 渲染对话
+   ========================================================= */
+const chatEl = $('chat');
+
+function emptyHTML(){
+  return '<div class="empty">'+
+    '<h1>和 <em>Harness</em> 一起干活</h1>'+
+    '<p>填入自己的 API Key 就能用。聊天模式直连模型；Agent 模式给模型一套工具和一个 Ubuntu 22.04 沙箱，让它自己动手跑命令。</p>'+
+    '<div class="cards">'+
+      '<div class="card" data-fill="用一句话解释 Harness 是什么，以及它和模型的分工。"><b>先聊聊</b><span>用一句话解释 Harness 与模型的分工</span></div>'+
+      '<div class="card" data-fill="在沙箱里建一个 hello 项目：新建 /home/ubuntu/projects/hello/index.html，写一个极简页面，然后 ls 确认。"><b>让它动手</b><span>在沙箱里建一个 hello 项目并验证</span></div>'+
+      '<div class="card" data-fill="用 tree 看一下 /home/ubuntu 的结构，然后告诉我这里能做什么、不能做什么。"><b>摸清环境</b><span>用 tree 摸索沙箱能力边界</span></div>'+
+      '<div class="card" data-fill="写一段 20 行的 Python 快速排序，并解释时间复杂度。"><b>写点代码</b><span>快速排序 + 复杂度分析</span></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function msgNode(m){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (m.role === 'user' ? 'user' : 'ai');
+  wrap.innerHTML = '<div class="av">' + (m.role === 'user' ? '你' : 'H') + '</div><div class="bd"></div>';
+  const bd = wrap.querySelector('.bd');
+
+  if(m.role === 'user'){
+    bd.textContent = m.content || '';
+    return wrap;
+  }
+  if(m.reasoning){
+    const d = document.createElement('details');
+    d.className = 'think';
+    d.innerHTML = '<summary>思考过程</summary><pre>' + esc(m.reasoning) + '</pre>';
+    bd.appendChild(d);
+  }
+  const mdEl = document.createElement('div');
+  mdEl.className = 'md';
+  mdEl.innerHTML = md(m.content || '');
+  bd.appendChild(mdEl);
+
+  (m.toolCalls || []).forEach((c, i) => {
+    const t = m.tools && m.tools[i] ? m.tools[i] : null;
+    bd.appendChild(toolCard(c, t));
+  });
+  return wrap;
+}
+function toolCard(call, done){
+  const el = document.createElement('div');
+  el.className = 'tool' + (done ? ' collapsed' : '');
+  let argTxt = call.args || '';
+  try { const j = JSON.parse(call.args || '{}'); argTxt = j.command || j.path || (j.path ? j.path : '') || call.args; } catch(e){}
+  el.innerHTML = '<div class="tool-h"><span class="tool-tag">' + esc(call.name) + '</span>' +
+    '<span class="tool-c">' + esc(argTxt || '') + '</span>' +
+    '<span class="tool-st">' + (done ? '已完成' : '运行中…') + '</span></div>' +
+    '<pre class="tool-o">' + esc(done ? (done.output || '(无输出)') : '…') + '</pre>';
+  el.querySelector('.tool-h').onclick = () => el.classList.toggle('collapsed');
+  return el;
+}
+
+function renderChat(){
+  const s = cur();
+  chatEl.innerHTML = '';
+  if(!s || !s.messages.length){
+    chatEl.innerHTML = emptyHTML();
+    chatEl.querySelectorAll('.card').forEach(c => {
+      c.onclick = () => { $('input').value = c.dataset.fill; autoGrow(); $('input').focus(); };
+    });
+    return;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'wrap';
+  s.messages.forEach(m => wrap.appendChild(msgNode(m)));
+  chatEl.appendChild(wrap);
+  scrollBottom(true);
+}
+function scrollBottom(force){
+  const near = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 220;
+  if(force || near) chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+/* =========================================================
+   9. 发送：聊天模式
+   ========================================================= */
+let busy = false;
+let abortCtl = null;
+
+function setBusy(v){
+  busy = v;
+  const b = $('btnSend');
+  b.classList.toggle('stop', v);
+  b.innerHTML = v ? '■' : '↑';
+  b.title = v ? '停止' : '发送';
+  $('input').disabled = false;
+}
+
+async function sendChat(text){
+  const s = cur(); if(!s) return;
+  s.messages.push({ role:'user', content: text });
+  if(s.title === '新会话' || !s.title) s.title = titleFrom(text);
+  s.mode = cfg.mode;
+  const msg = { role:'assistant', content:'', reasoning:'' };
+  s.messages.push(msg);
+  persist(); renderSidebar(); renderTop(); renderChat();
+
+  const bd = chatEl.querySelector('.msg:last-child .bd');
+  const mdEl = bd.querySelector('.md') || (() => { const d = document.createElement('div'); d.className = 'md'; bd.appendChild(d); return d; })();
+  let pending = false;
+  const paint = () => {
+    pending = false;
+    mdEl.innerHTML = md(msg.content || '') + '<span class="caret"></span>';
+    scrollBottom(false);
+  };
+  let usage = null;
+  setBusy(true); abortCtl = new AbortController();
+  try{
+    await streamChat({ messages: buildApi(s, false), signal: abortCtl.signal }, ev => {
+      if(ev.type === 'text'){ msg.content += ev.text; if(!pending){ pending = true; requestAnimationFrame(paint); } }
+      else if(ev.type === 'reasoning'){ msg.reasoning = (msg.reasoning || '') + ev.text; }
+      else if(ev.type === 'usage'){ usage = ev.usage; }
+    });
+    paint();
+  }catch(err){
+    const aborted = err && (err.name === 'AbortError');
+    mdEl.innerHTML = md(msg.content || '') + (aborted
+      ? '<p style="color:var(--muted)">（已停止）</p>'
+      : '<p class="err-txt">⚠️ ' + esc(err && err.message ? err.message : String(err)) + '</p>' +
+        (String(err && err.message || '').includes('fetch') ? '<p style="color:var(--muted);font-size:12px">浏览器直连被拦时通常是 CORS 或网络问题：换用支持浏览器跨域的接口地址，或在本机起个转发。</p>' : ''));
+  }finally{
+    setBusy(false); abortCtl = null;
+    if(msg.reasoning && !bd.querySelector('.think')){
+      const d = document.createElement('details');
+      d.className = 'think';
+      d.innerHTML = '<summary>思考过程</summary><pre>' + esc(msg.reasoning) + '</pre>';
+      bd.insertBefore(d, bd.firstChild);
+    }
+    if(usage && usage.total_tokens){
+      s.usage.p += usage.prompt_tokens || 0;
+      s.usage.c += usage.completion_tokens || 0;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = '↑' + (usage.prompt_tokens||0) + ' ↓' + (usage.completion_tokens||0) + ' tok';
+      bd.appendChild(meta);
+    }
+    persist(); updateHint();
+  }
+}
+
+/* =========================================================
+   10. 发送：Agent 模式
+   ========================================================= */
+const MAX_STEPS = 24;
+
+async function sendAgent(text){
+  const s = cur(); if(!s) return;
+  s.messages.push({ role:'user', content: text });
+  if(s.title === '新会话' || !s.title) s.title = titleFrom(text);
+  s.mode = 'agent';
+  persist(); renderSidebar(); renderTop(); renderChat();
+
+  const api = buildApi(s, true);
+  setBusy(true); abortCtl = new AbortController();
+
+  try{
+    for(let step = 0; step < MAX_STEPS; step++){
+      const msg = { role:'assistant', content:'', reasoning:'', toolCalls:[], tools:[] };
+      s.messages.push(msg);
+      renderChat();
+      const bd = chatEl.querySelector('.msg:last-child .bd');
+      const mdEl = bd.querySelector('.md') || (() => { const d = document.createElement('div'); d.className = 'md'; bd.appendChild(d); return d; })();
+      let pending = false;
+      const paint = () => { pending = false; mdEl.innerHTML = md(msg.content || '') + '<span class="caret"></span>'; scrollBottom(false); };
+      let usage = null;
+
+      await streamChat({ messages: api, tools: TOOLS, signal: abortCtl.signal }, ev => {
+        if(ev.type === 'text'){ msg.content += ev.text; if(!pending){ pending = true; requestAnimationFrame(paint); } }
+        else if(ev.type === 'reasoning'){ msg.reasoning = (msg.reasoning || '') + ev.text; }
+        else if(ev.type === 'usage'){ usage = ev.usage; }
+        else if(ev.type === 'tool_calls'){ msg.toolCalls = ev.calls; }
+      });
+      paint();
+      if(usage && usage.total_tokens){
+        s.usage.p += usage.prompt_tokens || 0;
+        s.usage.c += usage.completion_tokens || 0;
+        updateHint();
+      }
+
+      if(!msg.toolCalls.length){
+        persist(); break;
+      }
+
+      // 记录 assistant 的 tool_calls
+      api.push({ role:'assistant', content: msg.content || '', tool_calls: msg.toolCalls.map(c => ({ id: c.id || ('call_' + uid()), type:'function', function:{ name: c.name, arguments: c.args || '{}' } })) });
+
+      for(const c of msg.toolCalls){
+        if(!c.id) c.id = 'call_' + uid();
+      }
+
+      // 逐个执行并渲染
+      for(const c of msg.toolCalls){
+        const card = toolCard(c, null);
+        bd.appendChild(card);
+        scrollBottom(false);
+        const output = await execTool(c.name, c.args);
+        const doneCard = toolCard(c, { output });
+        card.replaceWith(doneCard);
+        msg.tools.push({ id: c.id, name: c.name, args: c.args, output });
+        api.push({ role:'tool', tool_call_id: c.id, content: output });
+        scrollBottom(false);
+      }
+      persist();
+
+      if(step === MAX_STEPS - 1){
+        msg.content += '\n\n（已达单轮工具步数上限 ' + MAX_STEPS + '，可以再发一句「继续」让它接着做。）';
+        renderChat();
+      }
+    }
+  }catch(err){
+    const aborted = err && err.name === 'AbortError';
+    const s2 = cur();
+    const last = s2.messages[s2.messages.length - 1];
+    const note = aborted ? '（已停止）' : '⚠️ ' + (err && err.message ? err.message : String(err));
+    if(last && last.role === 'assistant'){ last.content = (last.content || '') + '\n\n' + note; }
+    else s2.messages.push({ role:'assistant', content: note });
+    renderChat();
+  }finally{
+    setBusy(false); abortCtl = null;
+    persist(); renderSidebar(); updateHint();
+  }
+}
+
+function submit(){
+  if(busy){ if(abortCtl) abortCtl.abort(); return; }
+  const ta = $('input');
+  const text = ta.value.trim();
+  if(!text) return;
+  if(!cur()) newSession();
+  if(!cfg.apiKey || !cfg.apiKey.trim()){
+    openSettings();
+    $('cfgKey').focus();
+    $('connState').textContent = '先填 API Key 再开聊';
+    $('connState').className = 'st err-txt';
+    return;
+  }
+  ta.value = ''; autoGrow();
+  if(cfg.mode === 'agent') sendAgent(text);
+  else sendChat(text);
+}
+
+/* =========================================================
+   11. 设置弹层
+   ========================================================= */
+function syncBridgeUI(){
+  const isB = cfg.sandbox === 'bridge';
+  $('cfgBridge').style.display = isB ? '' : 'none';
+  $('bridgeNote').style.display = isB ? '' : 'none';
+}
+function openSettings(){
+  $('cfgBase').value = cfg.baseUrl || '';
+  $('cfgKey').value = cfg.apiKey || '';
+  $('cfgModel').value = cfg.model || '';
+  $('cfgSys').value = cfg.systemPrompt || '';
+  $('cfgBridge').value = cfg.bridgeUrl || '';
+  syncSeg('segMode', cfg.mode);
+  syncSeg('segSandbox', cfg.sandbox);
+  syncSeg('segTheme', cfg.theme);
+  syncBridgeUI();
+  $('mask').classList.add('on');
+}
+function closeSettings(){ $('mask').classList.remove('on'); }
+function syncSeg(id, val){
+  $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === val));
+}
+function bindSeg(id, cb){
+  $(id).querySelectorAll('button').forEach(b => {
+    b.onclick = () => { syncSeg(id, b.dataset.v); cb(b.dataset.v); };
+  });
+}
+
+bindSeg('segMode', v => { cfg.mode = v; });
+bindSeg('segSandbox', v => {
+  cfg.sandbox = v;
+  syncBridgeUI();
+});
+bindSeg('segTheme', v => {
+  cfg.theme = v;
+  document.documentElement.setAttribute('data-theme', v);
+});
+
+$('btnSettings').onclick = openSettings;
+$('chipMode').onclick = openSettings;
+$('btnClose').onclick = closeSettings;
+$('mask').onclick = e => { if(e.target.id === 'mask') closeSettings(); };
+$('btnEye').onclick = () => {
+  const k = $('cfgKey');
+  const show = k.type === 'password';
+  k.type = show ? 'text' : 'password';
+  $('btnEye').textContent = show ? '隐藏' : '显示';
+};
+$('btnSave').onclick = () => {
+  cfg.baseUrl = $('cfgBase').value.trim() || DEFAULT_CFG.baseUrl;
+  cfg.apiKey = $('cfgKey').value.trim();
+  cfg.model = $('cfgModel').value.trim() || 'deepseek-flash';
+  cfg.systemPrompt = $('cfgSys').value;
+  cfg.bridgeUrl = $('cfgBridge').value.trim() || DEFAULT_CFG.bridgeUrl;
+  saveCfg(); renderTop(); renderSidebar(); closeSettings();
+};
+$('btnTest').onclick = async () => {
+  const st = $('connState');
+  const key = $('cfgKey').value.trim();
+  if(!key){ st.textContent = '先填 API Key'; st.className = 'st err-txt'; return; }
+  st.textContent = '测试中…'; st.className = 'st';
+  const oldBase = cfg.baseUrl; cfg.baseUrl = $('cfgBase').value.trim() || DEFAULT_CFG.baseUrl;
+  try{
+    const r = await fetch(modelsUrl(), { headers:{ 'Authorization': 'Bearer ' + key } });
+    if(r.ok){
+      const j = await r.json().catch(() => ({}));
+      const ids = (j.data || []).map(m => m.id).filter(Boolean);
+      if(ids.length){
+        $('modelList').innerHTML = ids.map(i => '<option value="' + esc(i) + '"></option>').join('');
+        if(!$('cfgModel').value.trim()) $('cfgModel').value = ids[0];
+      }
+      st.textContent = '连接正常' + (ids.length ? ' · 可用模型：' + ids.slice(0, 4).join(' / ') : '');
+      st.className = 'st'; st.style.color = 'var(--ok)';
+    } else {
+      st.textContent = friendlyErr(r.status, await r.text().catch(()=>'')).slice(0, 90);
+      st.className = 'st err-txt';
+    }
+  }catch(e){
+    st.textContent = '连不上（可能是跨域或网络）：' + (cfg.baseUrl);
+    st.className = 'st err-txt';
+  }finally{
+    cfg.baseUrl = oldBase;
+  }
+};
+
+/* =========================================================
+   12. 初始化
+   ========================================================= */
+function autoGrow(){
+  const ta = $('input');
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 190) + 'px';
+}
+$('input').addEventListener('input', autoGrow);
+$('input').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); submit(); }
+});
+$('btnSend').onclick = submit;
+$('btnNew').onclick = () => { newSession(); closeSidebarOnMobile(); };
+$('btnBurger').onclick = () => $('sidebar').classList.toggle('open');
+function closeSidebarOnMobile(){ $('sidebar').classList.remove('open'); }
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeSettings(); });
+
+document.documentElement.setAttribute('data-theme', cfg.theme || 'light');
+if(!sessions.length) newSession();
+else { curId = sessions[0].id; }
+renderSidebar(); renderTop(); renderChat(); autoGrow();
+
+if(!cfg.apiKey){
+  setTimeout(() => {
+    $('connState').textContent = '还没配置密钥 / 点这里设置';
+    openSettings();
+  }, 400);
+}
+</script>
+</body>
+</html>
